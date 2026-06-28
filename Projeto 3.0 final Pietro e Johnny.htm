@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DiaControl - Suporte ao Diabético</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- Chart.js para os Gráficos -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+<body>
+
+    <!-- Alerta de Emergência (Glicemia Crítica) -->
+    <div id="alert-modal" class="modal hidden">
+        <div class="modal-content">
+            <h2 id="alert-title">Aviso Crítico</h2>
+            <p id="alert-message">Instruções de emergência aqui.</p>
+            <button onclick="closeModal()" class="btn btn-alert">Entendi e vou agir</button>
+        </div>
+    </div>
+
+    <!-- TELA DE AUTENTICAÇÃO (Login / Cadastro) -->
+    <div id="auth-screen" class="auth-container">
+        <div class="auth-card">
+            <div class="auth-header">
+                <h2>DiaControl</h2>
+                <p id="auth-subtitle">Crie sua conta para começar o monitoramento</p>
+            </div>
+            
+            <!-- Formulário de Cadastro -->
+            <form id="register-form" onsubmit="handleRegister(event)">
+                <div class="form-group">
+                    <label for="reg-email">E-mail</label>
+                    <input type="email" id="reg-email" required placeholder="seu@email.com">
+                </div>
+                <div class="form-group">
+                    <label for="reg-password">Senha</label>
+                    <input type="password" id="reg-password" required placeholder="Mínimo 6 caracteres" minlength="6">
+                </div>
+                <button type="submit" class="btn btn-primary">Criar Minha Conta</button>
+                <p class="auth-toggle">Já tem uma conta? <span onclick="toggleAuthMode(false)">Faça Login</span></p>
+            </form>
+
+            <!-- Formulário de Login (Inicia Escondido) -->
+            <form id="login-form" class="hidden" onsubmit="handleLogin(event)">
+                <div class="form-group">
+                    <label for="login-email">E-mail</label>
+                    <input type="email" id="login-email" required placeholder="seu@email.com">
+                </div>
+                <div class="form-group">
+                    <label for="login-password">Senha</label>
+                    <input type="password" id="login-password" required placeholder="Digite sua senha">
+                </div>
+                <button type="submit" class="btn btn-primary">Entrar no Sistema</button>
+                <p class="auth-toggle">Não tem conta? <span onclick="toggleAuthMode(true)">Cadastre-se</span></p>
+            </form>
+            
+            <small class="auth-notice">
+                Sua senha é armazenada localmente de forma criptografada no seu próprio dispositivo.
+            </small>
+        </div>
+    </div>
+
+    <!-- ÁREA LOGADA DO SISTEMA -->
+    <div id="app-main-layout" class="app-container hidden">
+        <!-- Barra Lateral de Navegação -->
+        <aside class="sidebar">
+            <div class="logo">
+                <h2>DiaControl</h2>
+                <small id="user-display-email" style="color: #67e8f9; font-size: 0.8rem; word-break: break-all;"></small>
+            </div>
+            <nav class="menu">
+                <button id="btn-nav-dashboard" class="menu-btn active" onclick="switchSection('dashboard')">📊 Dashboard</button>
+                <button id="btn-nav-calculadora" class="menu-btn" onclick="switchSection('calculadora')">🧮 Calculadora</button>
+                <button id="btn-nav-ia" class="menu-btn" onclick="switchSection('ia')">🤖 Assistente IA</button>
+                <button id="btn-nav-comunidade" class="menu-btn" onclick="switchSection('comunidade')">💬 Comunidade</button>
+                <button id="btn-nav-perfil" class="menu-btn" onclick="switchSection('perfil')">⚙️ Configurações</button>
+                <button class="menu-btn logout-btn" onclick="handleLogout()" style="margin-top: auto; color: #f87171;">🚪 Sair</button>
+            </nav>
+        </aside>
+
+        <!-- Conteúdo Principal -->
+        <main class="main-content">
+            
+            <!-- SEÇÃO: DASHBOARD -->
+            <section id="section-dashboard" class="app-section">
+                <header class="section-header">
+                    <h1>Painel de Controle</h1>
+                    <p>Monitore sua rotina diária</p>
+                </header>
+
+                <div class="dashboard-grid">
+                    <!-- Formulário de Registro -->
+                    <div class="card">
+                        <h3>Novo Registro</h3>
+                        <form id="glycemia-form" onsubmit="saveGlycemia(event)">
+                            <div class="form-group">
+                                <label for="glycemia-value">Glicemia (mg/dL)</label>
+                                <input type="number" id="glycemia-value" required min="20" max="600" placeholder="Ex: 110">
+                            </div>
+                            <div class="form-group">
+                                <label for="glycemia-period">Período</label>
+                                <select id="glycemia-period">
+                                    <option value="Jejum">Jejum</option>
+                                    <option value="Pré-Almoço">Pré-Almoço</option>
+                                    <option value="Pós-Almoço">Pós-Almoço</option>
+                                    <option value="Pré-Jantar">Pré-Jantar</option>
+                                    <option value="Pós-Jantar">Pós-Jantar</option>
+                                    <option value="Madrugada">Madrugada</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Registrar taxa</button>
+                        </form>
+                    </div>
+
+                    <!-- Gráfico -->
+                    <div class="card graph-card">
+                        <h3>Histórico de Glicemia</h3>
+                        <canvas id="glycemiaChart"></canvas>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO: CALCULADORA -->
+            <section id="section-calculadora" class="app-section hidden">
+                <header class="section-header">
+                    <h1>Calculadora de Insulina</h1>
+                    <p>Cálculo baseado na sua relação e sensibilidade atuais</p>
+                </header>
+
+                <div class="card max-width-md">
+                    <form id="calc-form" onsubmit="calculateInsulin(event)">
+                        <div class="form-group">
+                            <label for="calc-glycemia">Glicemia Atual (mg/dL)</label>
+                            <input type="number" id="calc-glycemia" required placeholder="Ex: 180">
+                        </div>
+                        <div class="form-group">
+                            <label for="calc-carbs">Carboidratos a ingerir (g)</label>
+                            <input type="number" id="calc-carbs" required placeholder="Ex: 45">
+                        </div>
+                        <button type="submit" class="btn btn-primary">Calcular Dose</button>
+                    </form>
+
+                    <div id="calc-result" class="result-box hidden">
+                        <h3>Dose Recomendada:</h3>
+                        <p class="insulin-units"><span id="total-units">0</span> UI</p>
+                        <small id="calc-breakdown"></small>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO: ASSISTENTE IA -->
+            <section id="section-ia" class="app-section hidden">
+                <header class="section-header">
+                    <h1>Assistente de Tendência IA</h1>
+                    <p>Análise preditiva inspirada em sistemas de alça fechada (Closed-Loop)</p>
+                </header>
+
+                <div class="card max-width-md">
+                    <h3>Status do Sistema Preditivo</h3>
+                    <div id="ia-status-box" class="ia-status-normal">
+                        <span id="ia-trend-arrow">➡️</span> 
+                        <strong id="ia-status-title">Carregando dados...</strong>
+                    </div>
+                    <p id="ia-insights" style="margin-top: 1rem; line-height: 1.6; color: var(--text-muted);">
+                        Insira mais registros no dashboard para que a IA possa calcular os padrões de tendência.
+                    </p>
+                </div>
+
+                <!-- Card de Embasamento para a Banca -->
+                <div class="card max-width-md" style="background-color: #f0fdf4; border-left: 4px solid var(--success-color);">
+                    <h4>💡 Conceito Tecnológico (Defesa do Projeto)</h4>
+                    <p style="font-size: 0.9rem; margin-top: 0.5rem; color: #166534; line-height: 1.4;">
+                        Esta interface simula a lógica de vetores de tendência utilizada na tecnologia <strong>Control-IQ (Tandem)</strong>. O algoritmo calcula a derivada de variação glicêmica temporal para mitigar episódios de hipo/hiperglicemia antes que eles atinjam limiares críticos.
+                    </p>
+                </div>
+            </section>
+
+            <!-- SEÇÃO: COMUNIDADE -->
+            <section id="section-comunidade" class="app-section hidden">
+                <header class="section-header">
+                    <h1>Espaço de Acolhimento</h1>
+                    <p>Troque receitas, dicas e experiências com a comunidade</p>
+                </header>
+
+                <div class="forum-container">
+                    <div class="card">
+                        <h3>Nova Publicação</h3>
+                        <form id="forum-form" onsubmit="addPost(event)">
+                            <div class="form-group">
+                                <textarea id="post-text" rows="3" placeholder="Compartilhe uma dica ou receita low-carb..." required></textarea>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Publicar no Fórum</button>
+                        </form>
+                    </div>
+
+                    <div id="forum-posts" class="posts-feed">
+                        <div class="post-card">
+                            <h4>Mariana Silva <span class="post-time">há 2 horas</span></h4>
+                            <p>Dica de lanche: Mix de castanhas com iogurte natural desnatado quase não altera minha glicemia da tarde! Super recomendo.</p>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SEÇÃO: CONFIGURAÇÕES / PERFIL -->
+            <section id="section-perfil" class="app-section hidden">
+                <header class="section-header">
+                    <h1>Parâmetros Médicos</h1>
+                    <p>Ajuste os valores configurados pelo seu endocrinologista</p>
+                </header>
+
+                <div class="card max-width-md">
+                    <form id="profile-form" onsubmit="saveProfile(event)">
+                        <div class="form-group">
+                            <label for="target-glycemia">Meta de Glicemia (mg/dL)</label>
+                            <input type="number" id="target-glycemia" required value="100">
+                        </div>
+                        <div class="form-group">
+                            <label for="sensitivity-factor">Fator de Sensibilidade (FS)</label>
+                            <small>Quantos mg/dL baixam com 1 unidade de insulina</small>
+                            <input type="number" id="sensitivity-factor" required value="50">
+                        </div>
+                        <div class="form-group">
+                            <label for="carb-ratio">Relação Insulina/Carboidrato (IC)</label>
+                            <small>Quantos gramas de carboidrato para 1 unidade de insulina</small>
+                            <input type="number" id="carb-ratio" required value="15">
+                        </div>
+                        <button type="submit" class="btn btn-success">Salvar Configurações</button>
+                    </form>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- Rodapé com Aviso Legal Ético -->
+    <footer class="legal-footer">
+        <p>⚠️ <strong>Aviso Legal:</strong> Este site é uma ferramenta de apoio educacional e não substitui o aconselhamento, diagnóstico ou tratamento médico profissional.</p>
+    </footer>
+
+    <script src="script.js"></script>
+</body>
+</html>
